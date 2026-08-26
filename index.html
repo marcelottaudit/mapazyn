@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Mapa de calor ZYN - Tambo Lima</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<style>
+  html, body { margin:0; padding:0; height:100%; font-family: Arial, Helvetica, sans-serif; }
+  #map { width:100%; height:100vh; }
+  .panel {
+    position:absolute; top:12px; left:12px; z-index:1000;
+    background:#ffffff; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,0.2);
+    padding:14px 16px; max-width:260px;
+  }
+  .panel h1 { font-size:15px; margin:0 0 4px; color:#4A148C; }
+  .panel p { font-size:12px; color:#555; margin:0 0 8px; }
+  .stat { font-size:22px; font-weight:bold; color:#6A1B9A; }
+  .stat-label { font-size:11px; color:#777; }
+  .legend {
+    position:absolute; bottom:24px; left:12px; z-index:1000;
+    background:#ffffff; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,0.2);
+    padding:10px 14px; font-size:11px; color:#444;
+  }
+  .legend-bar { height:10px; width:160px; border-radius:5px;
+    background: linear-gradient(to right, #2166ac, #67a9cf, #fddbc7, #ef8a62, #b2182b);
+    margin:6px 0 4px; }
+  .legend-labels { display:flex; justify-content:space-between; width:160px; }
+  .toggle-btn {
+    margin-top:8px; font-size:12px; padding:6px 10px; border-radius:6px;
+    border:1px solid #ccc; background:#f7f7f7; cursor:pointer; width:100%;
+  }
+  .toggle-btn.active { background:#6A1B9A; color:#fff; border-color:#6A1B9A; }
+  .leaflet-popup-content b { color:#6A1B9A; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h1>ZYN en Tambo &mdash; Lima</h1>
+  <p>Tiendas con presencia confirmada de ZYN (dispensador o producto reportado)</p>
+  <div class="stat" id="count">0</div>
+  <div class="stat-label">tiendas con ZYN=SI</div>
+  <button class="toggle-btn active" id="btnHeat" onclick="toggleLayer('heat')">Mapa de calor</button>
+  <button class="toggle-btn active" id="btnMarkers" onclick="toggleLayer('markers')">Puntos individuales</button>
+</div>
+<div class="legend">
+  <div>Densidad de puntos ZYN</div>
+  <div class="legend-bar"></div>
+  <div class="legend-labels"><span>Baja</span><span>Alta</span></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+<script>
+const zynPoints = [[-12.10349,-76.97249,'ELPOLO','Santiago De Surco'],[-12.1391436,-77.0224682,'GRAU-C12','Barranco'],[-12.14886,-77.02071,'BARRANCO-BOULEVARD','Barranco'],[-11.97651,-76.77332,'AYLLON-C4','Chaclacayo'],[-12.08679,-76.93525,'LAESTANCIA','La Molina'],[-12.132601,-77.02872,'ARMENDARIZ-C1','Miraflores'],[-12.12058,-77.03363,'BERLIN','Miraflores'],[-12.12772,-77.02758,'28DJULIO-C6','Miraflores'],[-12.08532,-76.97308,'OLGUIN','Santiago De Surco'],[-12.11323,-76.97431,'CASUARINAS','Santiago De Surco'],[-12.10799,-76.96912,'PRIMAVERA-C18','Santiago De Surco'],[-12.10471,-76.96552,'ALDEBARAN','Santiago De Surco'],[-12.16813,-77.02545,'TDA IGLESIAS','Chorrillos'],[-12.147513,-77.021512,'GRAU-C4-BARRANCO','Barranco'],[-11.997950441843,-77.1144981753122,'CANTACALLAO-C3-CALLAO','Callao'],[-12.04602,-77.03164,'JRCALLAO','Cercado De Lima'],[-12.19823,-77.00951,'VILLA-UPC','Chorrillos'],[-12.07767,-77.03445,'CARDENAS','Lince'],[-12.12111279578,-77.0256067335101,'CANTUARIAS','Miraflores'],[-12.11862,-77.03248,'PARDO-C3','Miraflores'],[-12.122269336004,-77.020124606152,'RPALMA-C9','Miraflores'],[-12.1223473694853,-77.029540493489,'DIEZCANSECO-C1','Miraflores'],[-12.11686,-77.03143,'INCLAN','Miraflores'],[-12.06947,-77.07754,'UCATOLICA','Pueblo Libre'],[-12.07204,-77.06898,'BOLIVAR','Pueblo Libre'],[-12.06766,-77.07391,'CORNEJO','Pueblo Libre'],[-12.094684613193,-77.03783533009,'BASADRE-C5','San Isidro'],[-12.06358,-77.07858,'UNIVERSITARIA','San Miguel'],[-12.11197,-76.99044,'MONTEROSA-C2','Santiago De Surco'],[-12.11203,-76.99138,'MONTEROSA','Santiago De Surco'],[-12.08791,-76.97338,'OLGUIN-C3','Santiago De Surco'],[-12.1356,-77.00716,'CASTILLA-C11','Santiago De Surco'],[-12.0733192187718,-76.954552853659,'FONTANA2','La Molina'],[-12.06689,-76.93835,'MELGAREJO','La Molina'],[-12.13395,-77.01767,'CASTILLA','Santiago De Surco'],[-12.177437,-76.995389,'GCIVIL-C7','Chorrillos'],[-12.064762,-76.953272,'CONSTRUCTORES C5','La Molina'],[-12.10134,-76.94305,'FRESNOS','La Molina'],[-12.06236,-76.94593,'CONSTRUCTORES','La Molina'],[-12.08893,-77.02235,'STACATALINA','La Victoria'],[-12.089020733698,-77.039631575632,'VILLAVICENCIO-C7','Lince'],[-12.09773,-77.07051,'EJERCITO-C2','Magdalena Del Mar'],[-12.1145256,-77.0472783,'EJERCITO-C7','Miraflores'],[-12.12825,-77.024264,'REDUCTO-C10','Miraflores'],[-12.11339,-77.04812,'EJERCITO-C8','Miraflores'],[-12.11731,-77.0443,'EJERCITO-C3','Miraflores'],[-12.1188,-77.02763,'ROOSEVELT-C56','Miraflores'],[-12.114972,-77.035918,'CHICLAYO-C7-MIRAFLORES','Miraflores'],[-12.09061,-76.9963,'SANLUIS-C20','San Borja'],[-12.08942153,-77.02418818,'OLAYA-C1-MIRAFLORES','San Isidro'],[-12.0930320370062,-77.0266471085946,'NAVARRETE-C5','San Isidro'],[-12.0928,-77.04729,'PRESCOTT','San Isidro'],[-12.1017896179651,-77.0210486730184,'ARAMBURU-C9','San Isidro'],[-12.076897,-77.09799,'PATRIOTAS-C3','San Miguel'],[-12.071378,-77.090478,'PRECURSORES-C2','San Miguel'],[-12.0916783273467,-77.0825662744516,'BERTOLOTTO C7','San Miguel'],[-12.105242,-76.9710849,'ENCALADA C11','Santiago De Surco'],[-12.130505509093,-77.009221662204,'SALGUERO-C4','Santiago De Surco'],[-12.12147,-76.99291,'PEDROVENTURO','Santiago De Surco'],[-12.1119358680087,-77.010028789527,'ANGAMOS C19','Surquillo'],[-12.1054576,-77.0181448,'MARSANO-C1','Surquillo'],[-12.083016,-76.8979259,'SAMOA','La Molina'],[-12.0966,-77.02452,'CANAVAL-C1','San Isidro'],[-12.1423,-77.02218,'BARRANCO1','Barranco'],[-12.13619,-77.02255,'UTEC','Barranco'],[-12.13886,-77.01759,'ELSOL-BARRANCO','Barranco'],[-12.05701,-77.07984,'SNMARCOS','Cercado De Lima'],[-12.07339,-76.95272,'TOULON','La Molina'],[-12.0675,-76.9584,'CELIMA','La Molina'],[-12.0899,-77.07208,'TDA LEONCIO PRADO','Magdalena Del Mar'],[-12.119291,-77.03356,'PARDO-C4','Miraflores'],[-12.121437,-77.030818,'DIAGONAL-C3','Miraflores'],[-12.120913795113,-77.037295889825,'JCHAVEZ-C2-MIRAFLORES','Miraflores'],[-12.1214652146586,-77.0289257940349,'LARCO C4','Miraflores'],[-12.1278,-77.00927,'BENAVIDES-C22','Miraflores'],[-12.12313,-77.02844,'SHELL','Miraflores'],[-12.12218,-77.02689,'LAPAZ','Miraflores'],[-12.1224,-77.03157,'DIAGONAL','Miraflores'],[-12.11405,-77.03248,'ANGAMOS-C4','Miraflores'],[-12.11376,-77.0274,'ANGAMOS-C3','Miraflores'],[-12.12675,-77.03021,'28DJULIO','Miraflores'],[-12.12695,-77.01251,'BENAVIDES-C19','Miraflores'],[-12.1165,-77.0367,'ESPINAR','Miraflores'],[-12.12195,-77.03302,'JGALVEZ-C3','Miraflores'],[-12.1190217,-77.0264533,'RPALMA-C4','Miraflores'],[-12.481214,-76.797585,'PUCUSANA','Pucusana'],[-12.327398,-76.825206,'PUNTA HERMOSA 3','Punta Hermosa'],[-12.33313,-76.82474,'PUNTAHERMOSA','Punta Hermosa'],[-12.3865521136248,-76.7721681001095,'SAN BARTOLO 2','San Bartolo'],[-12.08866,-77.00556,'UCELLO','San Borja'],[-12.093089702554,-77.027016010103,'NAVARRETE2','San Isidro'],[-12.0958300005,-77.036954388888,'BELAUNDE C2','San Isidro'],[-12.130359,-76.979681,'BENAVIDES-C54','Santiago De Surco'],[-12.08363,-76.97344,'UDELIMA2','Santiago De Surco'],[-12.14306,-76.98517,'TINOCO','Santiago De Surco'],[-12.12113,-76.98831,'HIGUERETA-C6','Santiago De Surco'],[-12.1136283,-76.9921909,'CAMINOS-C2','Santiago De Surco'],[-12.13197,-76.9827,'CAMINOS-C21','Santiago De Surco'],[-12.04848,-77.02989,'UCAYALI','Cercado De Lima'],[-12.04881,-77.07189,'ROMA','Cercado De Lima'],[-12.05458,-77.06754,'REYES','Cercado De Lima'],[-12.05017,-77.076397,'COLONIAL-C26','Cercado De Lima'],[-12.046566805747,-77.044083261776,'COLONIAL-C1','Cercado De Lima'],[-12.07338,-76.95499,'FONTANA','La Molina'],[-12.0686460148884,-76.9453244805279,'JRCUZCO-LAMOLINA','La Molina'],[-12.07142,-76.94112,'TRISTAN C3','La Molina'],[-12.0699,-76.94209,'TRISTAN','La Molina'],[-11.95326,-77.06954,'UCV-OLIVOS','Los Olivos'],[-12.0916676,-77.0633341,'JPRADO-C5','Magdalena Del Mar'],[-12.08867,-77.06919,'SUCRE-C10','Magdalena Del Mar'],[-12.08488026,-77.06807631,'SUCRE - C13','Pueblo Libre'],[-12.08851,-77.08084,'LIMASM','San Miguel'],[-12.0899372089221,-77.0842519239392,'GALLESE C9','San Miguel'],[-12.08201,-76.96771,'CAMACHO','Santiago De Surco'],[-12.08278,-76.92803,'MOLICENTRO','La Molina']];
+
+document.getElementById('count').textContent = zynPoints.length;
+
+const map = L.map('map').setView([-12.08, -77.02], 12);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const heatData = zynPoints.map(p => [p[0], p[1], 0.6]);
+const heatLayer = L.heatLayer(heatData, {
+  radius: 28,
+  blur: 22,
+  maxZoom: 15,
+  gradient: {0.2: '#2166ac', 0.4: '#67a9cf', 0.6: '#fddbc7', 0.8: '#ef8a62', 1.0: '#b2182b'}
+}).addTo(map);
+
+const markerLayer = L.layerGroup();
+zynPoints.forEach(p => {
+  const marker = L.circleMarker([p[0], p[1]], {
+    radius: 5,
+    fillColor: '#6A1B9A',
+    color: '#4A148C',
+    weight: 1,
+    fillOpacity: 0.85
+  }).bindPopup(`<b>TAMBO - ${p[2]}</b><br>${p[3]}`);
+  markerLayer.addLayer(marker);
+});
+markerLayer.addTo(map);
+
+function toggleLayer(which) {
+  if (which === 'heat') {
+    const btn = document.getElementById('btnHeat');
+    if (map.hasLayer(heatLayer)) { map.removeLayer(heatLayer); btn.classList.remove('active'); }
+    else { map.addLayer(heatLayer); btn.classList.add('active'); }
+  } else {
+    const btn = document.getElementById('btnMarkers');
+    if (map.hasLayer(markerLayer)) { map.removeLayer(markerLayer); btn.classList.remove('active'); }
+    else { map.addLayer(markerLayer); btn.classList.add('active'); }
+  }
+}
+</script>
+</body>
+</html>
